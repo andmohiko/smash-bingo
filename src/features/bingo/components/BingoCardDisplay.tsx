@@ -2,9 +2,13 @@
  * ビンゴカードの表示コンポーネント
  * @description 選択されたファイターのグリッド表示
  */
+import { useMemo } from 'react'
+
 import Image from 'next/image'
 
 import type { Fighter } from '~/features/bingo/types/fighter'
+
+import { getCompletedLineCellIndexes } from '~/features/bingo/utils'
 
 type BingoCardDisplayProps = {
   selectedFighters: Array<Fighter>
@@ -20,10 +24,23 @@ export const BingoCardDisplay: React.FC<BingoCardDisplayProps> = ({
   onFighterClick,
 }) => {
   // 25マスの配列を生成
-  const gridCells = Array.from({ length: 25 }, (_, index) => {
-    const fighter = selectedFighters[index]
-    return fighter || null
-  })
+  const gridCells = useMemo(
+    () =>
+      Array.from({ length: 25 }, (_, index) => {
+        const fighter = selectedFighters[index]
+        return fighter || null
+      }),
+    [selectedFighters],
+  )
+
+  // 揃ったラインに含まれるマスを特定する（アクティブなマスのみを成立とみなす）
+  const completedCellIndexes = useMemo(
+    () =>
+      getCompletedLineCellIndexes(gridCells, (fighter) =>
+        activeFighters.has(fighter.fighterId),
+      ),
+    [gridCells, activeFighters],
+  )
 
   return (
     <div className="w-full max-w-md mx-auto">
@@ -38,6 +55,7 @@ export const BingoCardDisplay: React.FC<BingoCardDisplayProps> = ({
                 fighter={fighter}
                 isActive={activeFighters.has(fighter.fighterId)}
                 isUsed={usedFighters.has(fighter.fighterId)}
+                isCompletedLine={completedCellIndexes.has(index)}
                 onClick={() => onFighterClick(fighter.fighterId)}
               />
             ) : (
@@ -58,21 +76,28 @@ export const BingoCardDisplay: React.FC<BingoCardDisplayProps> = ({
  * @param fighter - 表示するファイターの情報
  * @param isActive - カードがアクティブかどうか
  * @param isUsed - カードが使用済みかどうか
+ * @param isCompletedLine - 揃ったビンゴのラインに含まれるかどうか
  * @param onClick - クリック時のコールバック関数
  */
 const FighterCard = ({
   fighter,
   isActive,
   isUsed,
+  isCompletedLine,
   onClick,
 }: {
   fighter: Fighter
   isActive: boolean
   isUsed: boolean
+  isCompletedLine: boolean
   onClick: () => void
 }) => {
   // 状態に応じたスタイルを決定
   const getCardStyle = () => {
+    // 揃ったラインは他の状態よりも優先して明るい赤色で表示する
+    if (isCompletedLine) {
+      return 'bg-red-500 text-white'
+    }
     if (isActive) {
       return 'bg-blue-900 text-white'
     }
